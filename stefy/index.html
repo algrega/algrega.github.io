@@ -139,6 +139,64 @@
       font-size: 0.85rem; font-weight: 500; cursor: pointer; user-select: none; color: var(--text);
     }
 
+    /* Multi-select dropdown */
+    .ms-wrap { position: relative; width: 100%; }
+    .ms-trigger {
+      width: 100%; height: 36px; padding: 6px 28px 6px 10px;
+      border: 1px solid var(--border); border-radius: 8px;
+      background: #fff; color: var(--text); font-size: 0.875rem; font-family: inherit;
+      text-align: left; cursor: pointer; position: relative;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .ms-trigger:hover { border-color: #cbd5e1; }
+    .ms-wrap.open .ms-trigger, .ms-trigger:focus {
+      outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    .ms-wrap.is-filtered .ms-trigger {
+      border-color: #93c5fd; background: var(--primary-light); color: #1e40af; font-weight: 500;
+    }
+    .ms-trigger::after {
+      content: ""; position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid #64748b;
+      pointer-events: none;
+    }
+    .ms-wrap.open .ms-trigger::after { transform: translateY(-50%) rotate(180deg); }
+    .ms-menu {
+      display: none; position: absolute; top: calc(100% + 4px); left: 0;
+      width: 260px; max-width: calc(100vw - 40px); z-index: 60;
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+      padding: 8px;
+    }
+    .ms-wrap[data-ms-align="right"] .ms-menu { left: auto; right: 0; }
+    .ms-wrap.open .ms-menu { display: block; }
+    .ms-search {
+      width: 100%; padding: 6px 9px; margin-bottom: 6px;
+      border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.82rem; font-family: inherit;
+    }
+    .ms-search:focus { outline: none; border-color: var(--primary); }
+    .ms-actions {
+      display: flex; gap: 6px; margin-bottom: 6px; padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ms-act-btn {
+      flex: 1; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px;
+      background: #f8fafc; color: var(--text); font-size: 0.74rem; font-weight: 600;
+      cursor: pointer; transition: all 0.12s ease;
+    }
+    .ms-act-btn:hover { background: var(--primary-light); border-color: #93c5fd; color: #1d4ed8; }
+    .ms-list { max-height: 230px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+    .ms-option {
+      display: flex; align-items: center; gap: 8px; padding: 5px 7px;
+      border-radius: 6px; cursor: pointer; font-size: 0.83rem; user-select: none;
+    }
+    .ms-option:hover { background: #f1f5f9; }
+    .ms-option input[type="checkbox"] { cursor: pointer; accent-color: var(--primary); flex-shrink: 0; }
+    .ms-opt-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ms-opt-count { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .ms-empty { padding: 10px 6px; font-size: 0.8rem; color: var(--muted); text-align: center; }
+
     .active-filters-bar {
       display: none; flex-wrap: wrap; align-items: center; gap: 8px;
       background: var(--primary-light); border: 1px solid #bfdbfe;
@@ -419,28 +477,20 @@
             </select>
           </div>
           <div class="filter-group">
-            <label for="fStato">Stato</label>
-            <select id="fStato">
-              <option value="NO_RESO">Escludi Resi (Consigliato)</option>
-              <option value="TUTTI">Tutti gli stati</option>
-              <option value="Venduto">Solo Venduto</option>
-              <option value="Acconto">Solo Acconto</option>
-              <option value="Reso">Solo Reso</option>
-              <option value="Rimborsato">Solo Rimborsato</option>
-              <option value="Perso">Solo Perso</option>
-            </select>
+            <label>Stato</label>
+            <div class="ms-wrap" id="ms-stato" data-ms-id="stato"></div>
           </div>
           <div class="filter-group">
-            <label for="fCategoria">Categoria</label>
-            <select id="fCategoria"><option value="TUTTI">Tutte</option></select>
+            <label>Categoria</label>
+            <div class="ms-wrap" id="ms-categoria" data-ms-id="categoria"></div>
           </div>
           <div class="filter-group">
-            <label for="fCanale">Canale</label>
-            <select id="fCanale"><option value="TUTTI">Tutti</option></select>
+            <label>Canale</label>
+            <div class="ms-wrap" id="ms-canale" data-ms-id="canale" data-ms-align="right"></div>
           </div>
           <div class="filter-group">
-            <label for="fPaese">Paese</label>
-            <select id="fPaese"><option value="TUTTI">Tutti</option></select>
+            <label>Paese</label>
+            <div class="ms-wrap" id="ms-paese" data-ms-id="paese" data-ms-align="right"></div>
           </div>
         </div>
 
@@ -489,7 +539,7 @@
       </section>
 
       <div class="charts-hint">
-        Suggerimento: clicca su qualsiasi barra o fetta dei grafici per filtrare tutta la dashboard (clicca di nuovo per rimuovere il filtro).
+        Suggerimento: clicca su una barra o fetta per filtrare (clicca di nuovo per rimuovere); usa <code>Shift + click</code> per aggiungere o togliere voci da Categoria, Canale o Paese.
       </div>
 
       <section class="charts-grid">
@@ -667,6 +717,14 @@
       lastYear: 'Anno scorso'
     };
 
+    const DEFAULT_STATES = ['Venduto', 'Acconto', 'Reso', 'Rimborsato', 'Perso'];
+    const MS_META = {
+      stato: { label: 'Stato', allText: 'Tutti gli stati', noneText: 'Nessuno stato', fem: false },
+      categoria: { label: 'Categoria', allText: 'Tutte', noneText: 'Nessuna', fem: true },
+      canale: { label: 'Canale', allText: 'Tutti', noneText: 'Nessuno', fem: false },
+      paese: { label: 'Paese', allText: 'Tutti', noneText: 'Nessuno', fem: false }
+    };
+
     const COUNTRY_ISO2 = {
       'italia': 'IT', 'italy': 'IT', 'francia': 'FR', 'france': 'FR',
       'spagna': 'ES', 'spain': 'ES', 'belgio': 'BE', 'belgium': 'BE',
@@ -737,6 +795,13 @@
     let geoResolving = false;
     let geoAbortToken = 0;
     let viewState = { timeMode: 'anno', catMetric: 'sum', chanMetric: 'sum', geoMode: 'regioni', sortKey: 'dateTs', sortDir: -1 };
+
+    const multiState = {
+      stato: { all: [], counts: {}, selected: new Set(), mode: 'default', search: '' },
+      categoria: { all: [], counts: {}, selected: new Set(), mode: 'all', search: '' },
+      canale: { all: [], counts: {}, selected: new Set(), mode: 'all', search: '' },
+      paese: { all: [], counts: {}, selected: new Set(), mode: 'all', search: '' }
+    };
 
     function showError(msg) {
       const el = document.getElementById('statusError');
@@ -819,6 +884,206 @@
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    // --- Multi-select helpers ---
+    function isDefaultMultiSelection(key) {
+      const ms = multiState[key];
+      if (key === 'stato') {
+        const hasReso = ms.all.includes('Reso');
+        const expectedSize = ms.all.length - (hasReso ? 1 : 0);
+        return ms.selected.size === expectedSize && !ms.selected.has('Reso');
+      }
+      return ms.selected.size === ms.all.length;
+    }
+
+    function getMultiSummaryText(key) {
+      const ms = multiState[key];
+      const meta = MS_META[key];
+      const total = ms.all.length;
+      const selCount = ms.selected.size;
+      if (total === 0) return meta.allText;
+      if (selCount === total) return meta.allText;
+      if (selCount === 0) return meta.noneText;
+      if (key === 'stato' && isDefaultMultiSelection('stato')) return 'Escludi Resi';
+      if (selCount === 1) return [...ms.selected][0];
+      const excluded = total - selCount;
+      if (total > 3 && excluded <= 2) {
+        return `${meta.fem ? 'Tutte' : 'Tutti'} tranne ${excluded}`;
+      }
+      return `${selCount} di ${total}`;
+    }
+
+    function getMultiChipLabel(key) {
+      const ms = multiState[key];
+      const meta = MS_META[key];
+      const total = ms.all.length;
+      const selArr = ms.all.filter(v => ms.selected.has(v));
+      if (selArr.length === 0) return `${meta.label}: ${meta.noneText.toLowerCase()}`;
+      if (selArr.length === total) return `${meta.label}: ${meta.allText.toLowerCase()}`;
+      if (selArr.length <= 2) return `${meta.label}: ${selArr.join(', ')}`;
+      const excArr = ms.all.filter(v => !ms.selected.has(v));
+      if (total > 3 && excArr.length <= 2) {
+        return `${meta.label}: ${meta.fem ? 'tutte' : 'tutti'} tranne ${excArr.join(', ')}`;
+      }
+      return `${meta.label}: ${selArr.length} ${meta.fem ? 'selezionate' : 'selezionati'}`;
+    }
+
+    function resetMultiFilter(key) {
+      const ms = multiState[key];
+      if (key === 'stato') {
+        ms.selected = new Set(ms.all.filter(v => v !== 'Reso'));
+        ms.mode = 'default';
+      } else {
+        ms.selected = new Set(ms.all);
+        ms.mode = 'all';
+      }
+      renderMultiSelect(key);
+    }
+
+    function closeAllMultiSelects(exceptKey = null) {
+      document.querySelectorAll('.ms-wrap.open').forEach(w => {
+        if (exceptKey && w.dataset.msId === exceptKey) return;
+        w.classList.remove('open');
+      });
+    }
+
+    function renderMultiSelect(key) {
+      const wrap = document.getElementById(`ms-${key}`);
+      if (!wrap) return;
+      const ms = multiState[key];
+      const meta = MS_META[key];
+      const wasOpen = wrap.classList.contains('open');
+      const hadSearchFocus = wrap.contains(document.activeElement) && document.activeElement.classList.contains('ms-search');
+      const q = (ms.search || '').trim().toLowerCase();
+
+      const summary = getMultiSummaryText(key);
+      const isFiltered = !isDefaultMultiSelection(key);
+      wrap.classList.toggle('is-filtered', isFiltered);
+
+      const visibleOpts = q ? ms.all.filter(v => v.toLowerCase().includes(q)) : ms.all;
+      const listHtml = visibleOpts.length
+        ? visibleOpts.map(v => `
+            <label class="ms-option" title="${esc(v)}">
+              <input type="checkbox" value="${esc(v)}" ${ms.selected.has(v) ? 'checked' : ''} />
+              <span class="ms-opt-label">${esc(v)}</span>
+              <span class="ms-opt-count">${ms.counts[v] || 0}</span>
+            </label>`).join('')
+        : `<div class="ms-empty">Nessuna voce trovata</div>`;
+
+      wrap.innerHTML = `
+        <button type="button" class="ms-trigger" title="${esc(summary)}">${esc(summary)}</button>
+        <div class="ms-menu" role="listbox" aria-multiselectable="true">
+          ${ms.all.length > 5 ? `<input type="text" class="ms-search" placeholder="Cerca ${meta.label.toLowerCase()}..." value="${esc(ms.search)}" />` : ''}
+          <div class="ms-actions">
+            <button type="button" class="ms-act-btn" data-ms-act="all">Tutti</button>
+            <button type="button" class="ms-act-btn" data-ms-act="none">Nessuno</button>
+            <button type="button" class="ms-act-btn" data-ms-act="invert">Inverti</button>
+          </div>
+          <div class="ms-list">${listHtml}</div>
+        </div>`;
+
+      if (wasOpen) wrap.classList.add('open');
+
+      const trigger = wrap.querySelector('.ms-trigger');
+      const menu = wrap.querySelector('.ms-menu');
+      const searchEl = wrap.querySelector('.ms-search');
+
+      trigger.addEventListener('click', e => {
+        e.stopPropagation();
+        const openNow = !wrap.classList.contains('open');
+        closeAllMultiSelects(openNow ? key : null);
+        wrap.classList.toggle('open', openNow);
+        if (openNow && searchEl) setTimeout(() => searchEl.focus(), 0);
+      });
+
+      menu.addEventListener('click', e => e.stopPropagation());
+
+      if (searchEl) {
+        if (hadSearchFocus) {
+          searchEl.focus();
+          const len = searchEl.value.length;
+          searchEl.setSelectionRange(len, len);
+        }
+        searchEl.addEventListener('input', e => {
+          ms.search = e.target.value;
+          const qLocal = ms.search.trim().toLowerCase();
+          const listEl = wrap.querySelector('.ms-list');
+          const opts = qLocal ? ms.all.filter(v => v.toLowerCase().includes(qLocal)) : ms.all;
+          listEl.innerHTML = opts.length
+            ? opts.map(v => `
+                <label class="ms-option" title="${esc(v)}">
+                  <input type="checkbox" value="${esc(v)}" ${ms.selected.has(v) ? 'checked' : ''} />
+                  <span class="ms-opt-label">${esc(v)}</span>
+                  <span class="ms-opt-count">${ms.counts[v] || 0}</span>
+                </label>`).join('')
+            : `<div class="ms-empty">Nessuna voce trovata</div>`;
+          bindCheckboxEvents(wrap, key);
+        });
+      }
+
+      wrap.querySelectorAll('[data-ms-act]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.msAct;
+          clearQualityFilter(false);
+          if (act === 'all') {
+            ms.selected = new Set(ms.all);
+            ms.mode = 'all';
+          } else if (act === 'none') {
+            ms.selected = new Set();
+            ms.mode = 'custom';
+          } else if (act === 'invert') {
+            ms.selected = new Set(ms.all.filter(v => !ms.selected.has(v)));
+            ms.mode = isDefaultMultiSelection(key) ? (key === 'stato' ? 'default' : 'all') : 'custom';
+          }
+          renderMultiSelect(key);
+          applyFilters();
+        });
+      });
+
+      bindCheckboxEvents(wrap, key);
+    }
+
+    function bindCheckboxEvents(wrap, key) {
+      const ms = multiState[key];
+      wrap.querySelectorAll('.ms-list input[type="checkbox"]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          clearQualityFilter(false);
+          if (chk.checked) ms.selected.add(chk.value);
+          else ms.selected.delete(chk.value);
+          ms.mode = (key === 'stato' && isDefaultMultiSelection('stato'))
+            ? 'default'
+            : (ms.selected.size === ms.all.length ? 'all' : 'custom');
+          const trigger = wrap.querySelector('.ms-trigger');
+          const summary = getMultiSummaryText(key);
+          trigger.textContent = summary;
+          trigger.title = summary;
+          wrap.classList.toggle('is-filtered', !isDefaultMultiSelection(key));
+          applyFilters();
+        });
+      });
+    }
+
+    function toggleMultiFromChart(key, value, additive = false) {
+      const ms = multiState[key];
+      if (!ms || !value || !ms.all.includes(value)) return;
+      clearQualityFilter(false);
+      if (additive) {
+        if (ms.selected.has(value)) ms.selected.delete(value);
+        else ms.selected.add(value);
+        ms.mode = (ms.selected.size === ms.all.length) ? 'all' : 'custom';
+      } else {
+        if (ms.selected.size === 1 && ms.selected.has(value)) {
+          ms.selected = new Set(ms.all);
+          ms.mode = 'all';
+        } else {
+          ms.selected = new Set([value]);
+          ms.mode = 'custom';
+        }
+      }
+      renderMultiSelect(key);
+      applyFilters();
+    }
+
+    // --- Geo cache & Open-Meteo ---
     function buildRowSearchText(r) {
       const searchCols = r.raw.filter((_, idx) => idx !== 4);
       return [
@@ -1055,6 +1320,7 @@
       });
     }
 
+    // --- Quality report ---
     function computeQualityReport(rows) {
       const now = new Date();
       const todayEndTs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
@@ -1183,6 +1449,7 @@
       if (shouldReapply) applyFilters();
     }
 
+    // --- Filters ---
     function syncCustomDateVisibility() {
       const isCustom = document.getElementById('fPeriod').value === 'custom';
       document.getElementById('customDateRow').classList.toggle('visible', isCustom);
@@ -1197,12 +1464,7 @@
       const fField = document.getElementById('fDateField');
       const fFrom = document.getElementById('fDateFrom');
       const fTo = document.getElementById('fDateTo');
-
-      if (val === 'custom') {
-        syncCustomDateVisibility();
-        return;
-      }
-
+      if (val === 'custom') { syncCustomDateVisibility(); return; }
       if (PERIOD_PRESET_LABELS[val]) {
         const now = new Date();
         const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1218,9 +1480,7 @@
         fFrom.value = from ? formatDateInput(from) : '';
         fTo.value = to ? formatDateInput(to) : '';
       } else {
-        fField.value = 'vendita';
-        fFrom.value = '';
-        fTo.value = '';
+        fField.value = 'vendita'; fFrom.value = ''; fTo.value = '';
       }
       syncCustomDateVisibility();
     }
@@ -1231,15 +1491,16 @@
       renderQualityPanel();
       document.getElementById('fFoglio').value = 'TUTTI';
       document.getElementById('fPeriod').value = 'TUTTI';
-      document.getElementById('fStato').value = 'NO_RESO';
-      document.getElementById('fCategoria').value = 'TUTTI';
-      document.getElementById('fCanale').value = 'TUTTI';
-      document.getElementById('fPaese').value = 'TUTTI';
       document.getElementById('fDateField').value = 'vendita';
       document.getElementById('fDateFrom').value = '';
       document.getElementById('fDateTo').value = '';
       document.getElementById('fSearch').value = '';
       document.getElementById('fExcludeHigh').checked = false;
+      ['stato', 'categoria', 'canale', 'paese'].forEach(k => {
+        multiState[k].search = '';
+        resetMultiFilter(k);
+      });
+      closeAllMultiSelects();
       syncCustomDateVisibility();
       syncSearchClearBtn();
       applyFilters();
@@ -1249,10 +1510,6 @@
       const chips = [];
       const foglio = document.getElementById('fFoglio').value;
       const period = document.getElementById('fPeriod').value;
-      const stato = document.getElementById('fStato').value;
-      const cat = document.getElementById('fCategoria').value;
-      const canale = document.getElementById('fCanale').value;
-      const paese = document.getElementById('fPaese').value;
       const dateField = document.getElementById('fDateField').value;
       const dateFrom = document.getElementById('fDateFrom').value;
       const dateTo = document.getElementById('fDateTo').value;
@@ -1273,10 +1530,9 @@
         else rangeTxt = `fino al ${formatDateITFromInput(dateTo)}`;
         chips.push({ id: 'period', label: `${dLabel}: ${rangeTxt}` });
       }
-      if (stato !== 'NO_RESO') chips.push({ id: 'stato', label: `Stato: ${stato === 'TUTTI' ? 'Tutti gli stati' : stato}` });
-      if (cat !== 'TUTTI') chips.push({ id: 'cat', label: `Categoria: ${cat}` });
-      if (canale !== 'TUTTI') chips.push({ id: 'canale', label: `Canale: ${canale}` });
-      if (paese !== 'TUTTI') chips.push({ id: 'paese', label: `Paese: ${paese}` });
+      ['stato', 'categoria', 'canale', 'paese'].forEach(k => {
+        if (!isDefaultMultiSelection(k)) chips.push({ id: k, label: getMultiChipLabel(k) });
+      });
       if (activeGeoFilter) chips.push({ id: 'geo', label: `${activeGeoFilter.mode === 'citta' ? 'Città' : 'Regione'}: ${activeGeoFilter.value}` });
       if (excludeHigh) chips.push({ id: 'high', label: 'Escl. > €500' });
       if (search) chips.push({ id: 'search', label: `Cerca: "${search}"` });
@@ -1294,7 +1550,6 @@
       }
       const chips = getActiveFilterChips();
       resetBtn.textContent = chips.length ? `Azzera filtri (${chips.length})` : 'Azzera filtri';
-
       if (!chips.length) { bar.classList.remove('visible'); bar.innerHTML = ''; return; }
       bar.innerHTML = `
         <span class="active-filters-label">Filtri attivi:</span>
@@ -1306,13 +1561,8 @@
         btn.addEventListener('click', () => {
           const id = btn.dataset.clearChip;
           if (id === 'foglio') document.getElementById('fFoglio').value = 'TUTTI';
-          else if (id === 'period') {
-            document.getElementById('fPeriod').value = 'TUTTI';
-            applyPeriodSelection('TUTTI');
-          } else if (id === 'stato') document.getElementById('fStato').value = 'NO_RESO';
-          else if (id === 'cat') document.getElementById('fCategoria').value = 'TUTTI';
-          else if (id === 'canale') document.getElementById('fCanale').value = 'TUTTI';
-          else if (id === 'paese') document.getElementById('fPaese').value = 'TUTTI';
+          else if (id === 'period') { document.getElementById('fPeriod').value = 'TUTTI'; applyPeriodSelection('TUTTI'); }
+          else if (multiState[id]) resetMultiFilter(id);
           else if (id === 'geo') activeGeoFilter = null;
           else if (id === 'high') document.getElementById('fExcludeHigh').checked = false;
           else if (id === 'search') { document.getElementById('fSearch').value = ''; syncSearchClearBtn(); }
@@ -1379,6 +1629,12 @@
       if (target) target.style.cursor = (elements && elements.length) ? 'pointer' : 'default';
     }
 
+    function isAdditiveClick(event) {
+      const native = event && event.native;
+      return Boolean(native && (native.shiftKey || native.metaKey || native.ctrlKey));
+    }
+
+    // --- Data loading ---
     function loadCSVText(text, sourceLabel, isAuto = false) {
       if (!text || text.trimStart().startsWith('<')) {
         if (!isAuto) showError('Il file o URL selezionato ha restituito una pagina HTML invece di un CSV.');
@@ -1510,20 +1766,33 @@
     }
 
     function populateSelects() {
-      const fill = (id, values, firstLabel) => {
-        const sel = document.getElementById(id);
-        const current = sel.value;
-        sel.innerHTML = `<option value="TUTTI">${firstLabel}</option>`;
-        values.forEach(v => {
-          const opt = document.createElement('option');
-          opt.value = v; opt.textContent = v; sel.appendChild(opt);
-        });
-        if ([...sel.options].some(o => o.value === current)) sel.value = current;
-      };
       const uniq = (fn, sortFn) => [...new Set(allRows.map(fn).filter(Boolean))].sort(sortFn);
-      fill('fCategoria', uniq(r => r.categoria, (a, b) => a.localeCompare(b)), 'Tutte');
-      fill('fCanale', uniq(r => r.canale, (a, b) => a.localeCompare(b)), 'Tutti');
-      fill('fPaese', uniq(r => r.paese, (a, b) => a.localeCompare(b)), 'Tutti');
+      const countMap = fn => {
+        const c = {};
+        allRows.forEach(r => { const v = fn(r); if (v) c[v] = (c[v] || 0) + 1; });
+        return c;
+      };
+
+      const updateMulti = (key, values, counts) => {
+        const ms = multiState[key];
+        const prevSelected = new Set(ms.selected);
+        ms.all = values;
+        ms.counts = counts;
+        if (ms.mode === 'all') {
+          ms.selected = new Set(values);
+        } else if (ms.mode === 'default' && key === 'stato') {
+          ms.selected = new Set(values.filter(v => v !== 'Reso'));
+        } else {
+          ms.selected = new Set(values.filter(v => prevSelected.has(v)));
+        }
+        renderMultiSelect(key);
+      };
+
+      const statoValues = [...new Set([...DEFAULT_STATES, ...allRows.map(r => r.stato).filter(Boolean)])];
+      updateMulti('stato', statoValues, countMap(r => r.stato));
+      updateMulti('categoria', uniq(r => r.categoria, (a, b) => a.localeCompare(b)), countMap(r => r.categoria));
+      updateMulti('canale', uniq(r => r.canale, (a, b) => a.localeCompare(b)), countMap(r => r.canale));
+      updateMulti('paese', uniq(r => r.paese, (a, b) => a.localeCompare(b)), countMap(r => r.paese));
 
       const periodSel = document.getElementById('fPeriod');
       const currentPeriod = periodSel.value;
@@ -1553,10 +1822,6 @@
       }
       const foglio = document.getElementById('fFoglio').value;
       const period = document.getElementById('fPeriod').value;
-      const stato = document.getElementById('fStato').value;
-      const cat = document.getElementById('fCategoria').value;
-      const canale = document.getElementById('fCanale').value;
-      const paese = document.getElementById('fPaese').value;
       const search = document.getElementById('fSearch').value.trim().toLowerCase();
       const excludeHigh = document.getElementById('fExcludeHigh').checked;
       const dateField = document.getElementById('fDateField').value;
@@ -1573,11 +1838,10 @@
       filteredRows = allRows.filter(r => {
         if (foglio !== 'TUTTI' && r.foglio !== foglio) return false;
         if (yearFilter && r.anno !== yearFilter) return false;
-        if (stato === 'NO_RESO' && r.stato === 'Reso') return false;
-        else if (stato !== 'TUTTI' && stato !== 'NO_RESO' && r.stato !== stato) return false;
-        if (cat !== 'TUTTI' && r.categoria !== cat) return false;
-        if (canale !== 'TUTTI' && r.canale !== canale) return false;
-        if (paese !== 'TUTTI' && r.paese !== paese) return false;
+        if (!multiState.stato.selected.has(r.stato)) return false;
+        if (!multiState.categoria.selected.has(r.categoria)) return false;
+        if (!multiState.canale.selected.has(r.canale)) return false;
+        if (!multiState.paese.selected.has(r.paese)) return false;
         if (activeGeoFilter) {
           if (activeGeoFilter.mode === 'regione' && r.regione !== activeGeoFilter.value) return false;
           if (activeGeoFilter.mode === 'citta' && r.citta !== activeGeoFilter.value) return false;
@@ -1720,7 +1984,7 @@
         },
         options: {
           indexAxis: 'y', responsive: true, maintainAspectRatio: false, onHover: chartPointerHover,
-          onClick: (_e, el) => { if (el && el.length && catEntries[el[0].index]) toggleSelectFilter('fCategoria', catEntries[el[0].index][0]); },
+          onClick: (e, el) => { if (el && el.length && catEntries[el[0].index]) toggleMultiFromChart('categoria', catEntries[el[0].index][0], isAdditiveClick(e)); },
           plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => viewState.catMetric === 'sum' ? euroFmt.format(ctx.parsed.x) : `${ctx.parsed.x} vendite` } } }
         }
       });
@@ -1734,7 +1998,7 @@
         },
         options: {
           indexAxis: 'y', responsive: true, maintainAspectRatio: false, onHover: chartPointerHover,
-          onClick: (_e, el) => { if (el && el.length && chanEntries[el[0].index]) toggleSelectFilter('fCanale', chanEntries[el[0].index][0]); },
+          onClick: (e, el) => { if (el && el.length && chanEntries[el[0].index]) toggleMultiFromChart('canale', chanEntries[el[0].index][0], isAdditiveClick(e)); },
           plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => viewState.chanMetric === 'sum' ? euroFmt.format(ctx.parsed.x) : `${ctx.parsed.x} vendite` } } }
         }
       });
@@ -1749,7 +2013,7 @@
         },
         options: {
           responsive: true, maintainAspectRatio: false, onHover: chartPointerHover,
-          onClick: (_e, el) => { if (el && el.length && countryEntries[el[0].index]) toggleSelectFilter('fPaese', countryEntries[el[0].index][0]); },
+          onClick: (e, el) => { if (el && el.length && countryEntries[el[0].index]) toggleMultiFromChart('paese', countryEntries[el[0].index][0], isAdditiveClick(e)); },
           plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: ctx => `Incasso: ${euroFmt.format(countryEntries[ctx.dataIndex][1].sum)}` } } }
         }
       });
@@ -1823,6 +2087,12 @@
       a.click();
       URL.revokeObjectURL(url);
     }
+
+    // Chiude i menu multi-select cliccando fuori o premendo Esc
+    document.addEventListener('click', () => closeAllMultiSelects());
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeAllMultiSelects();
+    });
 
     document.getElementById('qaHeader').addEventListener('click', () => {
       const isOpen = document.getElementById('qaPanel').classList.toggle('open');
@@ -1920,7 +2190,7 @@
       reader.readAsText(file, 'UTF-8');
     });
 
-    ['fFoglio','fStato','fCategoria','fCanale','fPaese','fExcludeHigh'].forEach(id => {
+    ['fFoglio','fExcludeHigh'].forEach(id => {
       document.getElementById(id).addEventListener('change', () => { clearQualityFilter(false); applyFilters(); });
     });
     document.getElementById('fPeriod').addEventListener('change', e => {
