@@ -482,11 +482,6 @@
           <div class="kpi-sub" id="kpiMaxDesc">-</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-title">Spese Spedizione a Carico</div>
-          <div class="kpi-value" id="kpiSped">€0,00</div>
-          <div class="kpi-sub" id="kpiSpedCount">-</div>
-        </div>
-        <div class="kpi-card">
           <div class="kpi-title">Tempo Medio Accredito</div>
           <div class="kpi-value" id="kpiGiorni">-</div>
           <div class="kpi-sub" id="kpiGiorniSub">Su vendite con data accredito</div>
@@ -1223,7 +1218,6 @@
         fFrom.value = from ? formatDateInput(from) : '';
         fTo.value = to ? formatDateInput(to) : '';
       } else {
-        // TUTTI oppure anno:YYYY
         fField.value = 'vendita';
         fFrom.value = '';
         fTo.value = '';
@@ -1531,7 +1525,6 @@
       fill('fCanale', uniq(r => r.canale, (a, b) => a.localeCompare(b)), 'Tutti');
       fill('fPaese', uniq(r => r.paese, (a, b) => a.localeCompare(b)), 'Tutti');
 
-      // Popola il menu unificato Periodo (rapidi + anni + personalizzato)
       const periodSel = document.getElementById('fPeriod');
       const currentPeriod = periodSel.value;
       const years = uniq(r => r.anno, (a, b) => {
@@ -1634,9 +1627,6 @@
         document.getElementById('kpiMax').textContent = '€0,00';
         document.getElementById('kpiMaxDesc').textContent = '-';
       }
-
-      document.getElementById('kpiSped').textContent = euroFmt.format(rows.reduce((s, r) => s + r.speseSped, 0));
-      document.getElementById('kpiSpedCount').textContent = `${rows.filter(r => r.speseSped > 0).length} spedizioni con costo registrato`;
 
       const daysArr = rows.map(r => r.giorniAccredito).filter(d => d !== null);
       if (daysArr.length) {
