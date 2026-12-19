@@ -368,6 +368,16 @@
       gap: 12px; padding: 16px; border-bottom: 1px solid var(--border);
     }
     .table-wrap { overflow-x: auto; max-height: 540px; }
+    .table-footer {
+      display: none; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; padding: 12px 16px; border-top: 1px solid var(--border);
+      background: #f8fafc; font-size: 0.84rem;
+    }
+    .table-footer.visible { display: flex; }
+    .table-footer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    mark.search-hl {
+      background: #fef08a; color: inherit; padding: 0 2px; border-radius: 3px; font-weight: inherit;
+    }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     thead th {
       position: sticky; top: 0; background: #f8fafc; text-align: left;
@@ -676,7 +686,7 @@
 
       <section class="table-card">
         <div class="table-header">
-          <div class="chart-title">Dettaglio Vendite (<span id="tableCount">0</span> righe)</div>
+          <div class="chart-title">Dettaglio Vendite (<span id="tableCount">0 righe</span>)</div>
           <div class="muted" style="font-size:0.82rem">Clicca sulle intestazioni per ordinare</div>
         </div>
         <div class="table-wrap">
@@ -698,6 +708,14 @@
             <tbody id="tableBody"></tbody>
           </table>
         </div>
+        <div class="table-footer" id="tableFooter">
+          <div class="muted" id="tableFooterInfo"></div>
+          <div class="table-footer-actions">
+            <button type="button" class="btn btn-sm" id="btnShowMore"></button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnShowAll">Mostra tutte</button>
+            <button type="button" class="btn btn-sm" id="btnShowLess" style="display:none">Comprimi a 100</button>
+          </div>
+        </div>
       </section>
     </div>
   </div>
@@ -706,6 +724,7 @@
     const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/10a-JEmKaBhKCDr-zJPz8ZX5ito9UC-jBKAD6a3PF1Lw/edit?usp=sharing';
     const STORAGE_KEY = 'mercatino_sheet_url_v1';
     const GEO_CACHE_KEY = 'mercatino_geo_cache_v1';
+    const TABLE_PAGE_SIZE = 100;
 
     const PERIOD_PRESET_LABELS = {
       today: 'Oggi',
@@ -790,6 +809,7 @@
     let lastLoadedFileInfo = '';
     let activeQualityFilter = null;
     let activeGeoFilter = null;
+    let tableLimit = TABLE_PAGE_SIZE;
     let qaReport = { counts: {}, rowsByKey: {}, defMap: {} };
     let geoCache = loadGeoCache();
     let geoTab = 'missing';
@@ -896,6 +916,32 @@
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getSearchHighlightRegex() {
+      if (activeQualityFilter) return null;
+      const raw = document.getElementById('fSearch').value.trim();
+      if (!raw) return null;
+      const terms = [...new Set(raw.split(/\s+/).filter(Boolean))]
+        .sort((a, b) => b.length - a.length)
+        .map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      if (!terms.length) return null;
+      return new RegExp(`(${terms.join('|')})`, 'gi');
+    }
+
+    function escHl(s, hlRegex) {
+      const str = String(s || '');
+      if (!hlRegex || !str) return esc(str);
+      hlRegex.lastIndex = 0;
+      let out = '', last = 0, m;
+      while ((m = hlRegex.exec(str)) !== null) {
+        if (m.index > last) out += esc(str.slice(last, m.index));
+        out += `<mark class="search-hl">${esc(m[0])}</mark>`;
+        last = hlRegex.lastIndex;
+        if (m[0].length === 0) hlRegex.lastIndex++;
+      }
+      if (last < str.length) out += esc(str.slice(last));
+      return out;
     }
 
     // --- Multi-select helpers ---
@@ -1880,6 +1926,7 @@
     }
 
     function applyFilters() {
+      tableLimit = TABLE_PAGE_SIZE;
       if (activeQualityFilter && qaReport.rowsByKey[activeQualityFilter]) {
         filteredRows = [...qaReport.rowsByKey[activeQualityFilter]];
         renderActiveFiltersBar(); updateKPIs(); updateCharts(); renderTable();
@@ -2119,15 +2166,24 @@
         if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * viewState.sortDir;
         return String(va || '').localeCompare(String(vb || '')) * viewState.sortDir;
       });
-      document.getElementById('tableCount').textContent = sorted.length.toLocaleString('it-IT');
-      document.getElementById('tableBody').innerHTML = sorted.map(r => {
+
+      const totalCount = sorted.length;
+      const visible = tableLimit === Infinity ? sorted : sorted.slice(0, tableLimit);
+      const isTruncated = visible.length < totalCount;
+      const hlRegex = getSearchHighlightRegex();
+
+      document.getElementById('tableCount').textContent = isTruncated
+        ? `${visible.length.toLocaleString('it-IT')} di ${totalCount.toLocaleString('it-IT')} righe`
+        : `${totalCount.toLocaleString('it-IT')} ${totalCount === 1 ? 'riga' : 'righe'}`;
+
+      document.getElementById('tableBody').innerHTML = visible.map(r => {
         const foglioCls = r.foglio === 'Casa' ? 'badge-casa' : 'badge-cellarengo';
         const statoCls = r.stato === 'Venduto' ? 'badge-venduto' : r.stato === 'Acconto' ? 'badge-acconto' : r.stato === 'Reso' ? 'badge-reso' : 'badge-altro';
         const locParts = [r.citta, r.provincia, r.regione].filter(Boolean);
         let markHtml = '';
         if (r.regioneSource === 'api') markHtml = '<span class="auto-mark" title="Regione recuperata automaticamente via Open-Meteo API">*</span>';
         else if (r.regioneSource === 'manual') markHtml = '<span class="auto-mark manual" title="Regione salvata manualmente in questo browser">M</span>';
-        const locHtml = locParts.length ? `${esc(locParts.join(', '))}${markHtml}` : '<span class="muted">-</span>';
+        const locHtml = locParts.length ? `${escHl(locParts.join(', '), hlRegex)}${markHtml}` : '<span class="muted">-</span>';
         const chan = [r.canale !== '(Non specificato)' ? r.canale : '', r.modalita].filter(Boolean).join(' • ');
         let qaTagsHtml = '';
         if (activeQualityFilter && r.qaNotes && r.qaNotes[activeQualityFilter]) {
@@ -2136,18 +2192,44 @@
         }
         return `
           <tr>
-            <td><span class="badge ${foglioCls}">${esc(r.foglio)}</span></td>
-            <td style="white-space:nowrap">${esc(r.dataStr)}${r.accreditoStr ? `<div class="submeta">Accr: ${esc(r.accreditoStr)}</div>` : ''}${r.pubblStr ? `<div class="submeta">Pubbl: ${esc(r.pubblStr)}</div>` : ''}</td>
-            <td>${esc(r.prodotto)}${r.isbn ? `<div class="submeta">ISBN: ${esc(r.isbn)}</div>` : ''}</td>
-            <td>${esc(r.categoria)}</td>
-            <td><span class="badge ${statoCls}">${esc(r.stato)}</span></td>
-            <td class="num"><strong>${euroFmt.format(r.prezzo)}</strong>${r.speseSped > 0 ? `<div class="submeta">Sped: ${euroFmt.format(r.speseSped)}</div>` : ''}</td>
-            <td>${esc(chan) || '<span class="muted">-</span>'}</td>
+            <td><span class="badge ${foglioCls}">${escHl(r.foglio, hlRegex)}</span></td>
+            <td style="white-space:nowrap">${escHl(r.dataStr, hlRegex)}${r.accreditoStr ? `<div class="submeta">Accr: ${escHl(r.accreditoStr, hlRegex)}</div>` : ''}${r.pubblStr ? `<div class="submeta">Pubbl: ${escHl(r.pubblStr, hlRegex)}</div>` : ''}</td>
+            <td>${escHl(r.prodotto, hlRegex)}${r.isbn ? `<div class="submeta">ISBN: ${escHl(r.isbn, hlRegex)}</div>` : ''}</td>
+            <td>${escHl(r.categoria, hlRegex)}</td>
+            <td><span class="badge ${statoCls}">${escHl(r.stato, hlRegex)}</span></td>
+            <td class="num"><strong>${escHl(euroFmt.format(r.prezzo), hlRegex)}</strong>${r.speseSped > 0 ? `<div class="submeta">Sped: ${escHl(euroFmt.format(r.speseSped), hlRegex)}</div>` : ''}</td>
+            <td>${chan ? escHl(chan, hlRegex) : '<span class="muted">-</span>'}</td>
             <td>${locHtml}</td>
-            <td>${r.paese !== '(Non specificato)' ? esc(r.paese) : '<span class="muted">-</span>'}</td>
-            <td class="muted">${qaTagsHtml}${esc(r.note)}</td>
+            <td>${r.paese !== '(Non specificato)' ? escHl(r.paese, hlRegex) : '<span class="muted">-</span>'}</td>
+            <td class="muted">${qaTagsHtml}${escHl(r.note, hlRegex)}</td>
           </tr>`;
       }).join('');
+
+      const footer = document.getElementById('tableFooter');
+      const footerInfo = document.getElementById('tableFooterInfo');
+      const btnMore = document.getElementById('btnShowMore');
+      const btnAll = document.getElementById('btnShowAll');
+      const btnLess = document.getElementById('btnShowLess');
+
+      if (isTruncated) {
+        const remaining = totalCount - visible.length;
+        const step = Math.min(TABLE_PAGE_SIZE, remaining);
+        footerInfo.textContent = `Visualizzate ${visible.length.toLocaleString('it-IT')} righe su ${totalCount.toLocaleString('it-IT')}`;
+        btnMore.textContent = `Mostra altre ${step}`;
+        btnMore.style.display = 'inline-flex';
+        btnAll.textContent = `Mostra tutte (${totalCount.toLocaleString('it-IT')})`;
+        btnAll.style.display = 'inline-flex';
+        btnLess.style.display = 'none';
+        footer.classList.add('visible');
+      } else if (totalCount > TABLE_PAGE_SIZE) {
+        footerInfo.textContent = `Visualizzate tutte le ${totalCount.toLocaleString('it-IT')} righe`;
+        btnMore.style.display = 'none';
+        btnAll.style.display = 'none';
+        btnLess.style.display = 'inline-flex';
+        footer.classList.add('visible');
+      } else {
+        footer.classList.remove('visible');
+      }
     }
 
     function exportFilteredCSV() {
@@ -2242,6 +2324,20 @@
       });
     });
     document.getElementById('geoSearch').addEventListener('input', renderGeoPanel);
+
+    document.getElementById('btnShowMore').addEventListener('click', () => {
+      tableLimit += TABLE_PAGE_SIZE;
+      renderTable();
+    });
+    document.getElementById('btnShowAll').addEventListener('click', () => {
+      tableLimit = Infinity;
+      renderTable();
+    });
+    document.getElementById('btnShowLess').addEventListener('click', () => {
+      tableLimit = TABLE_PAGE_SIZE;
+      document.querySelector('.table-wrap').scrollTop = 0;
+      renderTable();
+    });
 
     document.getElementById('btnLoadUrl').addEventListener('click', () => loadFromUrl(document.getElementById('urlInput').value));
     document.getElementById('urlInput').addEventListener('keydown', e => { if (e.key === 'Enter') loadFromUrl(document.getElementById('urlInput').value); });
