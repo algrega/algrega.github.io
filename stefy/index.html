@@ -790,7 +790,7 @@
       { key: 'missingProduct', label: 'Prodotto vuoto', sev: 'error', desc: 'Righe senza nome del prodotto.' },
       { key: 'badDateOrder', label: 'Date incoerenti / formato errato', sev: 'error', desc: 'Accredito prima della vendita o oltre 180 gg, 1ª pubbl. dopo la vendita, date nel futuro o formato errato.' },
       { key: 'zeroPrice', label: 'Prezzo ≤ €0 o vuoto', sev: 'error', desc: 'Righe con prezzo mancante, zero o negativo (esclusi Reso, Rimborsato e Perso).' },
-      { key: 'possibleDuplicates', label: 'Possibili duplicati', sev: 'error', desc: 'Righe con stesso foglio, data vendita, prodotto e prezzo.' },
+      { key: 'possibleDuplicates', label: 'Possibili duplicati', sev: 'error', desc: 'Righe con stesso foglio, data vendita, prodotto, prezzo, località e paese.' },
       { key: 'missingCategory', label: 'Categoria mancante', sev: 'warn', desc: 'Righe senza categoria assegnata.' },
       { key: 'missingChannel', label: 'Canale mancante', sev: 'warn', desc: 'Righe senza canale di contatto.' },
       { key: 'missingState', label: 'Stato non indicato', sev: 'warn', desc: 'Cella Stato vuota nel foglio (impostata a "Venduto" solo in visualizzazione).' },
@@ -1406,7 +1406,16 @@
       rows.forEach(r => {
         r.qaNotes = {};
         if (r.prodotto.trim() && r.dataStr.trim() && r.dateObj) {
-          const dupKey = `${normGeo(r.foglio)}|${formatDateInput(r.dateObj)}|${normGeo(r.prodotto)}|${r.prezzo.toFixed(2)}`;
+          const dupKey = [
+            normGeo(r.foglio),
+            formatDateInput(r.dateObj),
+            normGeo(r.prodotto),
+            r.prezzo.toFixed(2),
+            normGeo(r.citta),
+            normGeo(r.provincia),
+            normGeo(r.regione),
+            normGeo(r.rawPaeseStr)
+          ].join('|');
           const arr = dupGroups.get(dupKey) || [];
           arr.push(r);
           dupGroups.set(dupKey, arr);
