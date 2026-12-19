@@ -169,7 +169,7 @@
       box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
       padding: 8px;
     }
-    .ms-wrap[data-ms-align="right"] .ms-menu { left: auto; right: 0; }
+    .ms-menu.align-right { left: auto; right: 0; }
     .ms-wrap.open .ms-menu { display: block; }
     .ms-search {
       width: 100%; padding: 6px 9px; margin-bottom: 6px;
@@ -374,7 +374,7 @@
       padding: 10px 12px; font-weight: 600; color: var(--muted);
       border-bottom: 1px solid var(--border); white-space: nowrap; cursor: pointer; user-select: none;
     }
-    thead th:hover { color: var(--text); }
+    thead th:hover, thead th.sort-active { color: var(--text); }
     .geo-table-wrap thead th { cursor: default; }
     tbody td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
     tbody tr:hover { background: #f8fafc; }
@@ -486,11 +486,11 @@
           </div>
           <div class="filter-group">
             <label>Canale</label>
-            <div class="ms-wrap" id="ms-canale" data-ms-id="canale" data-ms-align="right"></div>
+            <div class="ms-wrap" id="ms-canale" data-ms-id="canale"></div>
           </div>
           <div class="filter-group">
             <label>Paese</label>
-            <div class="ms-wrap" id="ms-paese" data-ms-id="paese" data-ms-align="right"></div>
+            <div class="ms-wrap" id="ms-paese" data-ms-id="paese"></div>
           </div>
         </div>
 
@@ -684,7 +684,7 @@
             <thead>
               <tr>
                 <th data-sort="foglio">Foglio</th>
-                <th data-sort="dateTs">Data ▾</th>
+                <th data-sort="dateTs">Data</th>
                 <th data-sort="prodotto">Prodotto</th>
                 <th data-sort="categoria">Categoria</th>
                 <th data-sort="stato">Stato</th>
@@ -787,6 +787,7 @@
     let filteredRows = [];
     let charts = {};
     let currentRemoteUrl = '';
+    let lastLoadedFileInfo = '';
     let activeQualityFilter = null;
     let activeGeoFilter = null;
     let qaReport = { counts: {}, rowsByKey: {}, defMap: {} };
@@ -808,6 +809,19 @@
       if (!msg) { el.style.display = 'none'; el.innerHTML = ''; return; }
       el.innerHTML = msg;
       el.style.display = 'block';
+    }
+    function setRemoteLoading(isLoading, isFailure = false) {
+      const btn = document.getElementById('btnRefresh');
+      const info = document.getElementById('fileInfo');
+      btn.disabled = isLoading;
+      btn.textContent = isLoading ? 'Aggiornamento...' : 'Aggiorna dati';
+      if (isLoading) {
+        info.textContent = allRows.length
+          ? 'Aggiornamento dati da Google Sheets in corso...'
+          : 'Caricamento dati da Google Sheets...';
+      } else if (isFailure) {
+        info.textContent = lastLoadedFileInfo || 'Impossibile caricare i dati da Google Sheets';
+      }
     }
     function setGeoStatus(msg, isError = false) {
       const el = document.getElementById('geoStatus');
@@ -946,6 +960,15 @@
       });
     }
 
+    function alignMultiMenu(wrap, menu) {
+      menu.classList.remove('align-right');
+      const rect = menu.getBoundingClientRect();
+      const wrapRect = wrap.getBoundingClientRect();
+      if (rect.right > window.innerWidth - 12 && wrapRect.right >= rect.width + 12) {
+        menu.classList.add('align-right');
+      }
+    }
+
     function renderMultiSelect(key) {
       const wrap = document.getElementById(`ms-${key}`);
       if (!wrap) return;
@@ -981,18 +1004,24 @@
           <div class="ms-list">${listHtml}</div>
         </div>`;
 
-      if (wasOpen) wrap.classList.add('open');
-
       const trigger = wrap.querySelector('.ms-trigger');
       const menu = wrap.querySelector('.ms-menu');
       const searchEl = wrap.querySelector('.ms-search');
+
+      if (wasOpen) {
+        wrap.classList.add('open');
+        alignMultiMenu(wrap, menu);
+      }
 
       trigger.addEventListener('click', e => {
         e.stopPropagation();
         const openNow = !wrap.classList.contains('open');
         closeAllMultiSelects(openNow ? key : null);
         wrap.classList.toggle('open', openNow);
-        if (openNow && searchEl) setTimeout(() => searchEl.focus(), 0);
+        if (openNow) {
+          alignMultiMenu(wrap, menu);
+          if (searchEl) setTimeout(() => searchEl.focus(), 0);
+        }
       });
 
       menu.addEventListener('click', e => e.stopPropagation());
@@ -1651,6 +1680,7 @@
 
     function loadFromMatrix(matrix, sourceLabel) {
       showError('');
+      setRemoteLoading(false);
       if (geoResolving) geoAbortToken++;
       allRows = matrix.slice(1).map(cols => {
         const rawDataStr = (cols[1] || '').trim();
@@ -1697,7 +1727,8 @@
       document.getElementById('dashboard').style.display = 'block';
       document.getElementById('btnExport').style.display = 'inline-flex';
       const nowStr = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-      document.getElementById('fileInfo').textContent = `Origine: ${sourceLabel} (${allRows.length} righe • aggiornato alle ${nowStr})`;
+      lastLoadedFileInfo = `Origine: ${sourceLabel} (${allRows.length} righe • aggiornato alle ${nowStr})`;
+      document.getElementById('fileInfo').textContent = lastLoadedFileInfo;
       if (typeof Chart === 'undefined') document.getElementById('chartWarning').style.display = 'block';
       reapplyGeoCache({ runAutoResolve: true });
     }
@@ -1710,8 +1741,9 @@
       localStorage.setItem(STORAGE_KEY, url);
       document.getElementById('urlInput').value = url;
       document.getElementById('btnRefresh').style.display = 'inline-flex';
+      setRemoteLoading(true);
 
-      if (location.protocol !== 'file:') {
+      if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
         try {
           const proxyRes = await fetch(`/sheet.csv?url=${encodeURIComponent(url)}&_t=${Date.now()}`);
           if (proxyRes.ok) {
@@ -1731,8 +1763,11 @@
         const sep = url.includes('?') ? '&' : '?';
         const res = await fetch(`${url}${sep}_t=${Date.now()}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        loadCSVText(await res.text(), 'Google Sheets (Live)', false);
+        if (!loadCSVText(await res.text(), 'Google Sheets (Live)', false)) {
+          setRemoteLoading(false, true);
+        }
       } catch (_) {
+        setRemoteLoading(false, true);
         showError('Impossibile scaricare i dati dall\'URL configurato (blocco CORS o connessione assente).');
       }
     }
@@ -1740,9 +1775,26 @@
     function loadViaGvizJsonp(sheetId, gidParam) {
       const cbName = '__gsheetCb_' + Date.now();
       const script = document.createElement('script');
-      const cleanup = () => { delete window[cbName]; if (script.parentNode) script.parentNode.removeChild(script); };
+      let finished = false;
+      const timerId = setTimeout(() => {
+        if (finished) return;
+        finished = true;
+        cleanup(true);
+        setRemoteLoading(false, true);
+        showError('Google Sheets sta impiegando troppo tempo a rispondere (timeout dopo 12s). Verifica la connessione e riprova.');
+      }, 12000);
+
+      const cleanup = (keepNoop = false) => {
+        clearTimeout(timerId);
+        if (keepNoop) window[cbName] = () => { delete window[cbName]; };
+        else delete window[cbName];
+        if (script.parentNode) script.parentNode.removeChild(script);
+      };
+
       window[cbName] = data => {
-        cleanup();
+        if (finished) return;
+        finished = true;
+        cleanup(false);
         try {
           const rows = (data && data.table && data.table.rows) || [];
           const matrix = rows.map(r => (r.c || []).map(cell => {
@@ -1756,11 +1808,24 @@
             }
             return '';
           })).filter(r => r.some(c => c !== ''));
-          if (matrix.length < 2) { showError('Il foglio Google sembra vuoto o non accessibile in lettura.'); return; }
+          if (matrix.length < 2) {
+            setRemoteLoading(false, true);
+            showError('Il foglio Google sembra vuoto o non accessibile in lettura.');
+            return;
+          }
           loadFromMatrix(matrix, 'Google Sheets (Live)');
-        } catch (_) { showError('Errore nella lettura dei dati da Google Sheets.'); }
+        } catch (_) {
+          setRemoteLoading(false, true);
+          showError('Errore nella lettura dei dati da Google Sheets.');
+        }
       };
-      script.onerror = () => { cleanup(); showError('Impossibile leggere il foglio Google: verifica i permessi di condivisione.'); };
+      script.onerror = () => {
+        if (finished) return;
+        finished = true;
+        cleanup(false);
+        setRemoteLoading(false, true);
+        showError('Impossibile leggere il foglio Google: verifica i permessi di condivisione.');
+      };
       script.src = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json;responseHandler:${cbName}&headers=0${gidParam}&_t=${Date.now()}`;
       document.body.appendChild(script);
     }
@@ -2036,7 +2101,19 @@
       });
     }
 
+    function updateSortIndicators() {
+      document.querySelectorAll('thead th[data-sort]').forEach(th => {
+        if (!th.dataset.baseLabel) th.dataset.baseLabel = th.textContent.replace(/\s*[▴▾]\s*$/, '').trim();
+        const active = th.dataset.sort === viewState.sortKey;
+        th.classList.toggle('sort-active', active);
+        th.textContent = active
+          ? `${th.dataset.baseLabel} ${viewState.sortDir === 1 ? '▴' : '▾'}`
+          : th.dataset.baseLabel;
+      });
+    }
+
     function renderTable() {
+      updateSortIndicators();
       const sorted = [...filteredRows].sort((a, b) => {
         const va = a[viewState.sortKey], vb = b[viewState.sortKey];
         if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * viewState.sortDir;
@@ -2088,7 +2165,6 @@
       URL.revokeObjectURL(url);
     }
 
-    // Chiude i menu multi-select cliccando fuori o premendo Esc
     document.addEventListener('click', () => closeAllMultiSelects());
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') closeAllMultiSelects();
